@@ -3,7 +3,7 @@
 #include "Scene.h"
 #include "Image.h"
 #include "Ray.h"
-
+#include "Pool.h"
 #include "thread"
 namespace pr {
 
@@ -165,6 +165,29 @@ public:
             workers[i].join();
         }
 
+    }
+    void renderPoolPixel(const Scene& scene, Image& img, int nbthread){
+        Pool pool(1000);//limite à 1000 sinon ça va etre trop grand et ils vont pas entrer en collision avec cette taille
+        pool.start(nbthread);
+        const Scene::screen_t& screen = scene.getScreenPoints();
+        for (int y = 0; y < scene.getHeight(); y++) {
+            for (int x = 0; x < scene.getWidth(); x++) {
+                pool.submit(new PixelJob(x, y, scene, img, screen));
+            }
+        }
+        //nullptr aux workers et wait qu'ils aient fini de vider la queue
+        pool.stop();
+    }
+
+    void renderPoolRow(const Scene& scene, Image& img, int nbthread){
+        Pool pool(1000);//limite à 1000 sinon ça va etre trop grand et ils vont pas entrer en collision avec cette taille
+        pool.start(nbthread);
+        const Scene::screen_t& screen = scene.getScreenPoints();
+        for (int y = 0; y < scene.getHeight(); y++) {
+            pool.submit(new LineJob(y, scene, img, screen));
+        }
+        //nullptr aux workers et wait qu'ils aient fini de vider la queue
+        pool.stop();
     }
     
 };

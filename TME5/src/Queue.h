@@ -3,6 +3,7 @@
 #include <mutex>
 #include <deque>
 #include <cstddef>
+#include <condition_variable>
 
 namespace pr {
 
@@ -15,8 +16,8 @@ class Queue {
     std::deque<T*> queue_;
     size_t capacity_;
     std::mutex m;
-    condition_variable notfull;
-    condition_variable notempty;
+    std::condition_variable notFull;
+    std::condition_variable notempty;
 public:
     explicit Queue(size_t capacity) : capacity_(capacity) {}
 
@@ -25,7 +26,7 @@ public:
         //if (queue_.size() == capacity_) {
         //    return false;
         //}
-        while(queue_.size()==capacity){
+        while(queue_.size()==capacity_){
 		    notFull.wait(lock);//la condition variable 1
 	    }
         queue_.push_back(value);
@@ -35,7 +36,7 @@ public:
 
     T* pop() {
         std::unique_lock lock(m);
-        while (queue.empty()){
+        while (queue_.empty()){
 	    	notempty.wait(lock);
 	    }
         //if (queue_.empty()) {
@@ -43,7 +44,7 @@ public:
         //}
         T* value = queue_.front();
         queue_.pop_front();
-        notfull.notify_one();
+        notFull.notify_one();
         return value;
     }
 

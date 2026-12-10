@@ -2,6 +2,13 @@
 #include "Queue.h"
 #include <vector>
 #include <thread>
+
+
+#include "Scene.h"
+#include "Image.h"
+#include "Ray.h"
+
+
 namespace pr {
 
 class Job {
@@ -10,46 +17,52 @@ public:
 	virtual ~Job() {};
 };
 
-void poolworker(Queue<Job>&queue){
-	while(true){
-		Job * j = queue.pop();
-		if(!j) break;
-		j->run();
-		delete j;
-	}
-}
+class PixelJob : public Job {
+	int x;
+    int y;
+    const Scene& scene;
+    Image& img;
+    const Scene::screen_t& screen;
 
-class Pool {
-	public :
-		bool started;
-		Queue<Job> queue;
-		std::vector<std::thread> workers;
-		Pool(int taille_queue) : queue(taille_queue), started(false){}
-		void start(int nbthread) {
-			started = true;
-			for(int i = 0; i < nbthread ; ++i){
-				workers.push_back(std::thread (poolworker, std::ref(queue)));
-			}
-		}
-		//ajoute tache dans la queue
-		void submit(Job* job){
-			queue.push(job);
-		}
-		void stop(){
-			for(auto &t : workers){
-				submit(nullptr);
-			}
-			for(auto &t : workers){
-				t.join();
-			}
-			workers.clear();
-			started = false;
-		}
-	~Pool(){
-		if(started){stop();}
-	}
+	public:
+    PixelJob(int x, int y, const Scene& scene, Image& img, const Scene::screen_t& screen)
+        : x(x), y(y), scene(scene), img(img), screen(screen) {}
+
+    void run() override {
+        auto& screenPoint = screen[y][x];
+        Ray ray(scene.getCameraPos(), screenPoint);
+        int targetSphere = scene.findClosestInter(ray);
+        if (targetSphere != -1) {
+            const Sphere& obj = scene.getObject(targetSphere);
+            Color finalcolor = scene.computeColor(obj, ray);
+            img.pixel(x, y) = finalcolor;
+        }
+    }
 };
+class LineJob : public Job {
+    int y;//que la ligne
+    const Scene& scene;
+    Image& img;
+    const Scene::screen_t& screen;
+	public:
+    LineJob(int y, const Scene& scene, Image& img, const Scene::screen_t& screen)
+        : y(y), scene(scene), img(img), screen(screen) {}
 
+    void run() override {
+		for(int x = 0; x < scene.getWidth(); ++x){
+
+			auto& screenPoint = screen[y][x];
+			Ray ray(scene.getCameraPos(), screenPoint);
+			int targetSphere = scene.findClosestInter(ray);
+			if (targetSphere != -1) {
+				const Sphere& obj = scene.getObject(targetSphere);
+				Color finalcolor = scene.computeColor(obj, ray);
+				img.pixel(x, y) = finalcolor;
+			}
+		}
+    }
+};
+}
 // Job concret : exemple
 
 /**
@@ -71,6 +84,6 @@ public :
 	}
 	~SleepJob(){}
 };
-**/
+*/
 
-}
+
